@@ -1,0 +1,6 @@
+# 只上線遊戲本體；型錄、原圖、生圖工具都留在本機
+/*
+!/.gitignore
+!/.nojekyll
+!/index.html
+!/skins/
