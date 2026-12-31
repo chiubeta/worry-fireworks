@@ -56,6 +56,12 @@ button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #skins button{font-size:15px;text-align:left}
 #skins [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 button:disabled{opacity:.45;cursor:default}
+#foe{position:fixed;left:12px;right:12px;bottom:calc(124px + env(safe-area-inset-bottom));max-width:440px;margin:auto;display:flex;gap:10px;align-items:center;pointer-events:none}
+#foePic{font-size:68px;line-height:1.1;flex:none}
+#foe div{position:relative;flex:1;padding:10px 14px;border:2px solid var(--ink);border-radius:14px;background:var(--panel)}
+#foe div::before{content:"";position:absolute;left:-9px;top:50%;width:14px;height:14px;margin-top:-7px;border:2px solid var(--ink);border-width:0 0 2px 2px;background:var(--panel);transform:rotate(45deg)}
+#foeName{font-size:14px}
+#foeSay{text-wrap:balance;margin:2px 0 0;font-size:18px;line-height:1.4;font-weight:700}
 #board{width:min(460px,100vw - 24px);max-width:none;height:min(680px,100dvh - 24px);max-height:none;padding:0 16px 20px;border:1px solid #596070;border-radius:12px;background:var(--bg);color:var(--ink);overflow-y:auto}
 #board::backdrop{background:rgba(0,0,0,.55)}
 #board header{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:14px 0 10px;background:var(--bg)}
@@ -63,18 +69,15 @@ button:disabled{opacity:.45;cursor:default}
 #join{display:grid;gap:8px;margin-bottom:12px}
 #join div{display:flex;gap:8px}
 #join input{flex:1;min-width:0;height:48px;padding:0 12px;font-size:17px;border:1px solid #596070;border-radius:8px;background:var(--panel);-webkit-user-select:text;user-select:text}
-#join small{font-size:13px;line-height:1.45}
 #boardMsg{margin:0 0 12px;font-size:16px;line-height:1.5;font-weight:700}
 #boardMsg:empty{display:none}
-#kinds,#tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
-#tabs [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 #rows{list-style:none;margin:0;padding:0}
 #rows li{display:grid;grid-template-columns:36px 1fr auto;gap:8px;align-items:center;min-height:46px;border-bottom:1px solid color-mix(in srgb,var(--ink) 22%,transparent);font-size:16px}
 #rows li.me{font-weight:700;background:var(--panel);border-radius:8px}
 #rows .no{text-align:center}
 #rows li.boss{opacity:.82}
 #rows .boss .no{font-size:12px;padding:2px 0;border:1px solid currentColor;border-radius:6px}
-#bossNote{margin:4px 0;font-size:13px;text-align:center}
 #rows .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #rows .pt{text-align:right;font-variant-numeric:tabular-nums}
 #rows small{display:block;font-size:13px;font-weight:400}
@@ -95,6 +98,7 @@ button:disabled{opacity:.45;cursor:default}
   <div id="note" role="status"></div>
   <div id="got" role="status"></div>
 </div>
+<div id="foe" role="status" hidden><span id="foePic" aria-hidden="true"></span><div><b id="foeName"></b><p id="foeSay"></p></div></div>
 <div id="end" hidden>
   <button id="again">再數一次</button>
   <button id="joinBtn" class="main">我要上榜</button>
@@ -113,12 +117,9 @@ button:disabled{opacity:.45;cursor:default}
   <form id="join" hidden>
     <label for="name">暱稱（最多 8 個字）</label>
     <div><input id="name" maxlength="8" autocomplete="off" placeholder="例如：巷口原子鐘"><button class="main" id="joinSend">送出</button></div>
-    <small>只會傳出暱稱和這次的誤差，暱稱大家都看得到。</small>
   </form>
   <p id="boardMsg" role="status"></p>
   <div id="kinds" role="group" aria-label="玩法"><button data-mode="fix">定速版</button><button data-mode="vary">變速版</button></div>
-  <div id="tabs" role="group" aria-label="榜單範圍"><button data-tab="today" aria-pressed="true">今日榜</button><button data-tab="all" aria-pressed="false">總榜</button></div>
-  <p id="bossNote">關主是遊戲角色，不佔名次。</p>
   <ol id="rows"></ol>
 </dialog>
 
@@ -303,7 +304,7 @@ function go(mode) {
   const busy = mode === 'tick' || mode === 'fly'; // 演到一半不換場景、不開榜
   $('boardBtn').disabled = $('skinBtn').disabled = busy; if (busy) closeMenus();
   $('rule').hidden = mode !== 'count'; $('end').hidden = $('result').hidden = mode !== 'end';
-  glow = null; if (mode === 'end') showScore(); else S.say = '';
+  glow = null; stopParade(); if (mode === 'end') showScore(); else S.say = '';
   hint(mode === 'tick' ? '按住，先不要放' : '');
 }
 
@@ -374,8 +375,8 @@ function launch() {
 const CD = { from: 10, over: 3 };
 /* 兩種玩法各有自己的紀錄與榜單。blind：剩幾拍開始看不到數字；定速版一拍就是一秒 */
 const MODES = {
-  fix: { name: '定速版', blind: 7, unit: '秒', key: 'fw-cd', how: '按住畫面，從 10 開始倒數，一秒一下。<br>數到 8 就看不到數字了。<br>覺得到 0 的那一刻，放手！' },
-  vary: { name: '變速版', blind: 5, unit: '拍', key: 'fw-cd-v', how: '每局的速度都不一樣，看時鐘沒有用。<br>10 到 6 抓節奏，5 開始看不到。<br>覺得到 0 的那一刻，放手！' },
+  fix: { name: '定速版', blind: 7, unit: '秒', key: 'fw-cd', how: '按住畫面，數到零放手' },
+  vary: { name: '變速版', blind: 7, unit: '拍', key: 'fw-cd-v', how: '按住畫面，每局速度都不一樣' },
 };
 let mode = 'fix', lastBeat = 0;
 try { if (localStorage.getItem('cd-mode') === 'vary') mode = 'vary'; } catch {}
@@ -439,6 +440,7 @@ function showScore() {
   const tall = () => $('note').offsetHeight + $('got').offsetHeight + 14 > w.clientHeight;
   makeGlow(`${num(score)}分`, tall); w.classList.toggle('long', tall());
   if (fresh) setTimeout(() => { if (run === gotRun && S.mode === 'end') celebrate($('got').querySelector('li'), '🎉', 0); }, calm ? 0 : 520);
+  parade(ms, S.cd.mode);
 }
 function lift(r) { // 一個字離開沖天炮
   const p = S.power, v = 1 / Math.pow(r.n, .4);
@@ -736,19 +738,44 @@ addEventListener('blur', cancel);
 addEventListener('contextmenu', e => { if (e.target === cv) e.preventDefault(); });
 addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat && !/INPUT|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); press(e); } });
 addEventListener('keyup', e => { if (e.code === 'Space') release(e); });
-/* ---------- 關主：固定住在榜上的遊戲角色，不佔真人名次。圖｜名字｜定速誤差｜變速誤差｜被打贏時說的話 ---------- */
+/* ---------- 關主：固定住在榜上的遊戲角色，不佔玩家名次。圖｜名字｜定速誤差｜變速誤差｜輸了說的話｜贏了嗆的話 ---------- */
 const BOSSES = [
-  ['🪷', '入定的巴哥', 41, -67, '牠假裝沒看到。'], ['🦆', '不看錶的鴨子', -73, 318, '牠說牠根本沒在比。'],
-  ['🥔', '沉默的馬鈴薯', 129, -229, '它選擇沉默，但內心很受傷。'], ['☂️', '撐傘的大叔', -187, 142, '他面無表情地把傘收起來了。'],
-  ['🛵', '繞路的外送員', 246, 733, '他說你的餐點會晚一點到。'], ['👵', '早起的阿嬤', -312, -96, '她說年輕人手腳真快，多吃一碗。'],
-  ['🌵', '抱仙人掌的假人', 463, -538, '他手很痛，不是心痛。'], ['🍌', '有證照的香蕉', -658, 407, '它的證照開始變黑了。'],
-  ['🛸', '迷路的飛碟', -926, 1214, '它要求用外星時間重新計算。'], ['🦖', '怕煙火的恐龍', -1137, -1386, '牠從頭到尾都摀著耳朵。'],
-  ['🚽', '路過的馬桶', 1538, -871, '它說沖一下就好，不要太難過。'], ['🐢', '趕跨年的烏龜', 1712, 1655, '牠還在路上，不知道自己輸了。'],
+  ['👧', '柯南旁邊的步美', -10, -10, '你比柯南還準，那兇手是誰？', '柯南在旁邊，我心跳比你的手還準。'],
+  ['🪷', '入定的巴哥', 41, -67, '我剛剛在打坐，那次不算。', '施主，你的心，跟你的手一樣亂。'],
+  ['🦆', '不看錶的鴨子', -73, 318, '呱。我根本沒在比，呱。', '我沒有手都放得比你準，呱。'],
+  ['💓', '帝王引擎', 100, 100, '咚咚咚……這是心跳，我好緊張。', '咚咚咚咚咚！我還沒出手，你就輸了。'],
+  ['🥔', '沉默的馬鈴薯', 129, -229, '……（馬鈴薯流下一滴澱粉）', '……（連馬鈴薯都懶得理你）'],
+  ['☂️', '撐傘的大叔', -187, 142, '我把褲子穿上，我們重比一次。', '我只穿一條內褲，還是比你準。'],
+  ['🛵', '繞路的外送員', 246, 733, '你贏了，但你的珍奶我喝了一口。', '我繞了三條巷子，還是比你早到。'],
+  ['👵', '早起的阿嬤', -312, -96, '少年欸手腳真快，來，多吃一碗。', '阿嬤四點就起床練了，你咧？'],
+  ['🌵', '抱仙人掌的假人', 463, -538, '我的手好痛，不是因為輸。', '我抱著仙人掌，都放得比你準。'],
+  ['🍌', '有證照的香蕉', -658, 407, '我的倒數證照，今天開始變黑了。', '我有倒數乙級證照，你有嗎？'],
+  ['🛸', '迷路的飛碟', -926, 1214, '用我們星球的時間算，是我贏。', '我從外太空迷路過來，都比你準時。'],
+  ['🦖', '怕煙火的恐龍', -1137, -1386, '我摀著耳朵，沒聽到開始。', '我手這麼短，都按得比你好。'],
+  ['🚽', '路過的馬桶', 1538, -871, '沒關係，沖一下就忘了。', '你這個成績，我可以幫你沖掉。'],
+  ['🐢', '趕跨年的烏龜', 1712, 1655, '什麼？已經開始了喔？', '我去年出發的，還是比你先到。'],
 ];
 const bossMs = (b, k) => b[k === 'fix' ? 2 : 3];
-function bossLine(ms, k) { // 說出這次打贏的最強關主
-  const beat = BOSSES.filter(b => Math.abs(bossMs(b, k)) > Math.abs(ms)).sort((a, b) => Math.abs(bossMs(a, k)) - Math.abs(bossMs(b, k)));
-  return beat.length ? `打贏 ${beat.length} 位關主，最強的是${beat[0][1]}：${beat[0][4]}` : '十二位關主都贏你，連烏龜也是。';
+function foes(ms, k) { // beat：打贏的，最強的在前；next：沒打贏的裡面，離你最近的一位
+  const by = (a, b) => Math.abs(bossMs(a, k)) - Math.abs(bossMs(b, k)), a = Math.abs(ms);
+  return { beat: BOSSES.filter(b => Math.abs(bossMs(b, k)) > a).sort(by), next: BOSSES.filter(b => Math.abs(bossMs(b, k)) <= a).sort(by).pop() };
+}
+let paradeNo = 0, paradeMove = null;
+function stopParade() { paradeNo++; paradeMove && paradeMove.cancel(); paradeMove = null; $('foe').hidden = true; }
+async function parade(ms, k) { // 成績出來後：打贏的最強關主先認輸，再換上一級的關主來嗆
+  stopParade(); const me = paradeNo, { beat, next } = foes(ms, k), box = $('foe'), wait = t => new Promise(ok => setTimeout(ok, t));
+  await wait(1100);
+  for (const [b, line] of [[beat[0], 4], [next, 5]]) {
+    if (!b) continue; if (me !== paradeNo) return;
+    $('foePic').textContent = b[0]; $('foeName').textContent = b[1]; $('foeSay').textContent = b[line]; box.hidden = false;
+    const off = innerWidth, slide = (from, to, ms, easing) => { paradeMove = box.animate([{ transform: `translateX(${calm ? 0 : from}px)`, opacity: calm && from ? 0 : 1 }, { transform: `translateX(${calm ? 0 : to}px)`, opacity: calm && to ? 0 : 1 }], { duration: ms, easing, fill: 'both' }); return paradeMove.finished; };
+    try {
+      SFX[line === 4 ? 'boing' : 'quack'](); await slide(off, 0, 420, 'cubic-bezier(.2,1.25,.4,1)');
+      await wait(3000); if (me !== paradeNo) return;
+      await slide(0, -off, 320, 'ease-in');
+    } catch { return; } // 中途按了再數一次
+    if (me !== paradeNo) return; box.hidden = true; await wait(150);
+  }
 }
 
 /* ---------- 排行榜：只有按「送出」才會傳暱稱和誤差，分數由後台算 ---------- */
@@ -756,7 +783,7 @@ const API = 'https://script.google.com/macros/s/AKfycbwosJBTT9DWuLrhER-Pubcf9mKQ
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const makeId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
 const myId = store.get('cd-id') || makeId(); store.set('cd-id', myId); // 隨機代號，只用來認出同一支手機
-let board = null, boardAt = 0, boardJob = null, tab = 'today', kind = 'fix', mine = {};
+let board = null, boardAt = 0, boardJob = null, kind = 'fix', mine = {};
 async function call(body) {
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), 40000);
   try {
@@ -771,15 +798,14 @@ function loadBoard() { // 30 秒內不重抓
 function drawBoard(note) {
   const ol = $('rows'); ol.textContent = '';
   for (const b of $('kinds').children) b.setAttribute('aria-pressed', b.dataset.mode === kind);
-  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.tab === tab);
   const add = (cls, txt, to) => { const e = document.createElement(to === ol ? 'li' : 'span'); if (cls) e.className = cls; e.textContent = txt; to.append(e); return e; };
-  const real = !note && board ? board[kind][tab] : [];
+  const real = !note && board ? board[kind].all : [];
   if (note || !board) add('none', note || '載入中，第一次會久一點…', ol);
   else if (!real.length) add('none', '還沒有玩家上榜，第一名空著等你。', ol);
   const all = [...real.map(([name, score, ms], i) => ({ name, score, ms, no: i + 1 })), ...BOSSES.map(b => ({ name: `${b[0]} ${b[1]}`, ms: bossMs(b, kind), score: cdScore(bossMs(b, kind)) }))]
     .sort((a, b) => Math.abs(a.ms) - Math.abs(b.ms)); // 關主照成績穿插，但只有玩家有名次
   for (const { name, score, ms, no } of all) {
-    const li = add(!no ? 'boss' : mine[kind] && mine[kind][tab] === no ? 'me' : '', '', ol); // 名字一律當純文字
+    const li = add(!no ? 'boss' : mine[kind] && mine[kind].all === no ? 'me' : '', '', ol); // 名字一律當純文字
     add('no', no ? ['🥇', '🥈', '🥉'][no - 1] || no : '關主', li); add('who', name, li);
     const pt = add('pt', num(score), li), sm = document.createElement('small'); sm.textContent = ms ? `${ms < 0 ? '早' : '晚'} ${secs(ms)} ${MODES[kind].unit}` : '零誤差'; pt.append(sm);
   }
@@ -798,15 +824,14 @@ $('join').addEventListener('submit', async e => {
   try {
     const d = await call({ id: myId, name, ms: cd.ms, mode: cd.mode });
     if (d.error) { $('boardMsg').textContent = { name: '這個名字太刺激了，換一個吧。', slow: '送太快了，喘口氣再按一次。' }[d.error] || '這次沒送成，再按一次試試。'; return; }
-    S.sent = true; store.set('cd-name', name); board = d; boardAt = Date.now(); mine = { ...mine, [cd.mode]: d.me }; kind = cd.mode; tab = 'today';
+    S.sent = true; store.set('cd-name', name); board = d; boardAt = Date.now(); mine = { ...mine, [cd.mode]: d.me }; kind = cd.mode;
     $('join').hidden = true; $('joinBtn').disabled = true; $('joinBtn').textContent = '已上榜';
-    const beat = d.me.players > 1 ? `，贏過今天 ${d.me.beat}% 的人` : '，目前只有你，先當神';
-    $('boardMsg').textContent = `你是${MODES[cd.mode].name}今日第 ${d.me.today} 名${beat}。${d.me.kept ? `榜上保留你今天最好的 ${num(d.me.score)} 分。` : ''} ${bossLine(cd.ms, cd.mode)}`;
+    const row = d[cd.mode].all[d.me.all - 1], kept = row && Math.abs(row[2]) < Math.abs(cd.ms); // 目前只顯示總榜；後台仍有今日榜，要加回來隨時可以
+    $('boardMsg').textContent = `你是${MODES[cd.mode].name}第 ${d.me.all} 名，打贏 ${foes(cd.ms, cd.mode).beat.length} 位關主。${kept ? `榜上保留你最好的 ${num(row[1])} 分。` : ''}`;
     drawBoard(); $('board').scrollTop = 0;
   } catch { $('boardMsg').textContent = '排行榜去看煙火了，成績還在，等一下再按一次送出。'; }
   finally { $('joinSend').disabled = false; $('joinSend').textContent = '送出'; }
 });
-$('tabs').addEventListener('click', e => { if (e.target.dataset.tab) { tab = e.target.dataset.tab; drawBoard(); } });
 $('kinds').addEventListener('click', e => { if (e.target.dataset.mode) { kind = e.target.dataset.mode; drawBoard(); } });
 $('modes').addEventListener('click', e => { const m = e.target.dataset.mode; if (!m) return; e.target.blur(); mode = m; store.set('cd-mode', m); cdOpen(); });
 $('boardBtn').onclick = () => openBoard(false);
