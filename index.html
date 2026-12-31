@@ -60,6 +60,7 @@ button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #end{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));display:flex;gap:12px;justify-content:center}
 #bar{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;pointer-events:none}
 #bar button{pointer-events:auto;font-size:14px;padding:0 12px}
+#bar a{pointer-events:auto;display:grid;place-items:center;min-height:44px;padding:0 12px;border:1px solid #596070;border-radius:8px;background:var(--panel);color:inherit;font-size:14px;text-decoration:none}
 #gear{width:44px;padding:0!important;display:grid;place-items:center}
 #tune{position:fixed;right:12px;bottom:calc(62px + env(safe-area-inset-bottom));width:250px;padding:14px;border:1px solid #596070;border-radius:8px;background:var(--panel);display:grid;gap:12px;font-size:14px}
 #end button{padding:0 16px}
@@ -98,6 +99,7 @@ button:disabled{opacity:.45;cursor:default}
 </div>
 <div id="bar">
   <button id="dexBtn">圖鑑</button>
+  <a id="swap" href="countdown/">競速版</a>
   <button id="gear" aria-label="設定" aria-expanded="false" aria-controls="menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M10.1 5.0L10.3 2.2L13.7 2.2L13.9 5.0L15.6 5.8L17.7 3.8L20.2 6.3L18.2 8.4L19.0 10.1L21.8 10.3L21.8 13.7L19.0 13.9L18.2 15.6L20.2 17.7L17.7 20.2L15.6 18.2L13.9 19.0L13.7 21.8L10.3 21.8L10.1 19.0L8.4 18.2L6.3 20.2L3.8 17.7L5.8 15.6L5.0 13.9L2.2 13.7L2.2 10.3L5.0 10.1L5.8 8.4L3.8 6.3L6.3 3.8L8.4 5.8Z"/><circle cx="12" cy="12" r="3"/></svg></button>
 </div>
 <div id="menu" hidden>
@@ -455,6 +457,7 @@ function go(mode) {
   S.mode = mode; S.t = 0;
   $('dexBtn').disabled = $('skinBtn').disabled = mode === 'load' || mode === 'charge' || mode === 'fly'; // 演到一半不換場景
   if (mode === 'load' || mode === 'charge') closeMenus();
+  $('swap').hidden = inClaude || !(mode === 'write' || mode === 'end' && S.mood === 'fun'); // 玩到一半不放；沉重的事不邀請比賽
   $('write').hidden = mode !== 'write'; $('end').hidden = $('result').hidden = mode !== 'end';
   if (mode === 'end') collect();
   if (mode === 'write') drawIdeas();
