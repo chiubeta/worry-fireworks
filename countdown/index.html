@@ -56,6 +56,10 @@ button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #skins button{font-size:15px;text-align:left}
 #skins [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 button:disabled{opacity:.45;cursor:default}
+#near{margin:8px auto 0;border-collapse:separate;border-spacing:0;font-size:15px;line-height:1.3;font-variant-numeric:tabular-nums;border:1.5px solid currentColor;border-radius:8px;overflow:hidden;background:var(--panel)}
+#near td{padding:5px 8px;text-align:right;white-space:nowrap}
+#near td:first-child{text-align:left}
+#near .me td{background:var(--ink);color:var(--bg);font-weight:700}
 #foe{position:fixed;left:12px;right:12px;bottom:calc(124px + env(safe-area-inset-bottom));max-width:440px;margin:auto;display:flex;gap:10px;align-items:center;pointer-events:none}
 #foePic{font-size:68px;line-height:1.1;flex:none}
 #foe div{position:relative;flex:1;padding:10px 14px;border:2px solid var(--ink);border-radius:14px;background:var(--panel)}
@@ -434,8 +438,7 @@ function showScore() {
   if (fresh) { cdBest[S.cd.mode] = ms; try { localStorage.setItem(m.key, JSON.stringify(ms)); } catch {} }
   S.sent = false; $('joinBtn').hidden = !score; $('joinBtn').disabled = false; $('joinBtn').textContent = '我要上榜';
   $('note').innerHTML = `<div id="glow" role="img"></div><p class="up">${ms ? `${ms < 0 ? '早' : '晚'}了 ${secs(ms)} ${m.unit}放手` : '一點點都不差'}${S.cd.beat === 1 ? '' : `（這局 1 拍 ${S.cd.beat.toFixed(2)} 秒）`}</p><p class="joke">${rank[ms < 0 ? 3 : 4]}</p>`;
-  $('got').innerHTML = `<ul><li class="new" style="--i:0">${rank[2]} ${rank[1]}</li></ul><b>${fresh ? '個人新紀錄！' : old === null ? '這次不算，再來' : `${m.name}最佳：${num(cdScore(old))} 分`}</b>`
-;
+  $('got').innerHTML = `<ul><li class="new" style="--i:0">${rank[2]} ${rank[1]}</li></ul><b>${fresh ? '個人新紀錄！' : old === null ? '這次不算，再來' : `${m.name}最佳：${num(cdScore(old))} 分`}</b>` + nearTable(ms, S.cd.mode);
   w.classList.remove('long', 'many'); w.scrollTop = 0; glow = null;
   const tall = () => $('note').offsetHeight + $('got').offsetHeight + 14 > w.clientHeight;
   makeGlow(`${num(score)}分`, tall); w.classList.toggle('long', tall());
@@ -759,6 +762,11 @@ const bossMs = (b, k) => b[k === 'fix' ? 2 : 3];
 function foes(ms, k) { // beat：打贏的，最強的在前；next：沒打贏的裡面，離你最近的一位
   const by = (a, b) => Math.abs(bossMs(a, k)) - Math.abs(bossMs(b, k)), a = Math.abs(ms);
   return { beat: BOSSES.filter(b => Math.abs(bossMs(b, k)) > a).sort(by), next: BOSSES.filter(b => Math.abs(bossMs(b, k)) <= a).sort(by).pop() };
+}
+function nearTable(ms, k) { // 三列：上一位關主、你、下一位關主
+  const { beat, next } = foes(ms, k), row = (cls, name, v) => `<tr class="${cls}"><td>${name}</td>` + (v === null ? '<td></td><td></td>' : `<td>${num(cdScore(v))}</td><td>${v ? (v < 0 ? '早 ' : '晚 ') + secs(v) : '零誤差'}</td>`) + '</tr>';
+  const foe = (b, none) => b ? row('', `${b[0]} ${b[1]}`, bossMs(b, k)) : row('', none, null);
+  return `<table id="near" aria-label="你和前後兩位關主的成績">${foe(next, '👑 上面沒有人了')}${row('me', '👉 你', ms)}${foe(beat[0], '🕳️ 下面沒有人了')}</table>`;
 }
 let paradeNo = 0, paradeMove = null;
 function stopParade() { paradeNo++; paradeMove && paradeMove.cancel(); paradeMove = null; $('foe').hidden = true; }
